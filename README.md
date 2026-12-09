@@ -5,6 +5,16 @@
 补字库里的点阵，其余字符照旧，旧工具锁定的字位原样保留；相同点阵自动共用字位，
 腾得出位置就完成修补。
 
+针对“大量字符共用一个字位”的场景，字位分配提供两套实现：
+
+- **加速实现 `fast`（默认）**：成员集合判定 + 计数预算，消除原分配中的 O(N²)
+  列表查找；2 万别名共用一字位时，同机修补中位耗时约 **3.6 s → 0.07 s（约 52×）**。
+- **原实现 `legacy`（回退）**：最初的列表扫描分配，原样保留。
+
+两套实现对同一上传与参数产出**逐字节相同**的 PSF2，拒收分类与明细也一致
+（有对拍测试与基准脚本守护）。网页上可随时切换，**Web 进程无需重启**；
+切换对在途作业的语义见下文[实现切换与在途语义](#实现切换与在途语义)。
+
 ## 运行
 
 ```bash
@@ -17,7 +27,21 @@ docker compose up --build
 ```bash
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload
-pytest                 # 运行测试
+pytest                 # 运行测试（88 个：解析 / 修字 / 对拍 / 页面端到端 / 开关语义）
+```
+
+性能定位与同机两路耗时（产出 `reports/` 下的 cProfile 报告与 JSON）：
+
+```bash
+python scripts/bench_patch.py
+```
+
+对正在运行的服务演示回退、排队作业派发与在途完成时间（脚本只依赖标准库）：
+
+```bash
+# 先启动服务（本机 uvicorn 或 docker compose），然后：
+python scripts/demo_rollback.py http://127.0.0.1:8000
+# 容器内：docker compose exec fontpatch python scripts/demo_rollback.py
 ```
 
 ## 字库要求
@@ -64,39 +88,103 @@ pytest                 # 运行测试
 | `base.psf2` | 底库样例：U+4E00–U+4EFF 共 256 字，点阵两两不同 |
 | `patch.psf2` | 补字库样例：前 32 字位为 U+4E00–U+4E1F 的新点阵 |
 | `shared.psf2` | 共享字位样例：10–13、20–21 号字位点阵重复，修补后腾出 4 个空位 |
+| `aliases.psf2` | 大量别名样例：**20000 个 CJK 扩展 B 区字符（U+20000 起）全部共用 0 号字位**，1–255 号字位为 U+4E00–U+4EFF；约 107 KiB，修字台可直接上传，复现多别名共用字位的分配耗时 |
 | `truncated.psf2` | 截断样例：点阵数据中途被截断（验证拒收） |
 | `badmagic.psf2` | 坏魔数样例（验证拒收） |
 
-重新生成：`python samples/make_samples.py`（确定性输出）。
+重新生成：`python samples/make_samples.py`（确定性输出；既有五个样库重新生成后字节不变）。
 
 ## 试用示例
 
 - 换字：底库 `base.psf2` + 补字库 `patch.psf2`，要换的字符填 `一丁丂七`
   （U+4E00–U+4E03 等样库前几个字），锁定字位填 `200, 0xC7`。
 - 共享字位：底库换 `shared.psf2`，随便换一个字，空位数变为 4。
+- 大量别名（性能）：底库换 `aliases.psf2` + `patch.psf2`，要换的字符填 `一`
+  （U+4E00 在别名库的 1 号字位），不锁字位。默认加速实现下约 0.07 s 完成；
+  在页面把实现切到“退回原实现”后同参数重跑，约 3.6–6 s，成品 SHA-256 不变
+  （`d76045266ba8ca28…`）。
 - 拒收：底库传 `truncated.psf2` 或 `badmagic.psf2`。
 - 装不下：底库 `base.psf2`，要换的字符填 `丁`(U+4E01)，锁定字位填 `1`
   （它所在的字位）——新点阵无处安置。
 - 再作底库：把下载的成品作为底库再次上传，换另一批字。
+
+## 实现切换与在途语义
+
+首页“字位分配实现”面板（或 `POST /mode` 表单、`POST /api/mode` JSON）可在
+`fast` / `legacy` 之间切换，状态只存进程内存，**切换即时生效、无需重启**。
+
+所有修补经 FIFO 作业队列由单个工作线程派发；作业在**开始执行的那一刻**读取当前
+开关并绑定实际实现：
+
+- **在途作业**（已派发、正在跑）继续用绑定时的实现跑完，无需重新上传；
+  成功页、作业页 `/jobs/{id}` 与 `/api/jobs/{id}` 都标注实际交付的实现。
+- **排队中、尚未派发的作业**：若等待期间发生回退，派发时读到新开关，
+  因而按回退后的原实现交付（即使它是在加速开启时提交的）。
+- **切换之后的新请求**自然按新开关处理。
+- 切换接口只改一个带锁的状态变量，**不等在途修补结束**（演示中切换往返
+  1–26 ms，而同机 legacy 别名作业耗时 3.4–6.3 s）。
+- 修补失败不覆盖 `app.state.last_result`，`/download` 始终是最近一次成功成品；
+  每个作业也可经 `/jobs/{id}/download` 下载自己的成品。
+
+可观测接口与页面：
+
+| 入口 | 说明 |
+| --- | --- |
+| `GET /api/mode` | 当前实现与切换历史 |
+| `POST /api/mode`（JSON `{"mode":"fast\|legacy"}`） | 切换实现 |
+| `POST /mode`（表单 `mode=`） | 网页面板切换，303 回首页 |
+| `POST /api/jobs`（multipart，同 `/patch` 参数） | 提交作业，立即返回 202 与作业 id |
+| `GET /api/jobs` / `GET /api/jobs/{id}` | 作业列表 / 详情（状态、绑定实现、耗时、拒收原因） |
+| `GET /jobs` / `GET /jobs/{id}` / `GET /jobs/{id}/download` | 作业列表页 / 结果页（标注实现）/ 本作业成品 |
+
+`scripts/demo_rollback.py` 会完整编排上述时间线并逐条断言；
+`reports/demo_rollback.log` 是一次实测转录。
+
+## 性能定位与实测
+
+cProfile 定位（20000 别名共用 0 号字位，`scripts/bench_patch.py` 可复现）：
+
+- 原实现 96% 的时间在 `patcher.py` 分配阶段的生成器
+  `all(c in members for c in base.pos_chars[p])`——`members` 是列表，
+  别名越多单次成员判断越贵，整轮退化为 O(N²)；报告见 `reports/cprofile_legacy.txt`
+  （该生成器自身 3.83 s / 总 3.98 s）。
+- 加速实现改用成员集合 O(1) 判定、原字位计数预算成字典、保留原有扫描顺序与
+  tie-break；同一热点降至 0.003 s，报告见 `reports/cprofile_fast.txt`。
+
+同机（本机 8 核、Python 3.11.2，单线程修补）同参数三路/多路计时见
+`reports/bench_results.json`：legacy 中位约 3.63 s（3 次），fast 中位约 0.070 s
+（7 次），中位加速约 52×；两者成品 SHA-256 均为
+`d76045266ba8ca285003baadca852efd46a317b29eca6ef76114a2f3681a334b`。
+服务器侧演示的一次实测：legacy 在途作业 3405 ms、排队补发的 legacy 作业
+3917 ms、fast 作业 86 ms，三份成品哈希相同（`reports/demo_rollback.log`）。
 
 ## 目录结构
 
 ```
 app/
   psf2.py      PSF2 解析与生成（含全部格式校验）
-  patcher.py   修字逻辑与回读校验
-  main.py      FastAPI 修字页
-samples/       样库与生成脚本
-tests/         pytest 测试（解析 / 修字 / 页面端到端）
+  patcher.py   修字逻辑；patch_font_legacy（原实现）/ patch_font_fast（加速）与回读校验
+  runtime.py   ModeStore 开关 + JobManager FIFO 作业队列（派发时绑定实现）
+  main.py      FastAPI 修字页、开关与作业 API/页面
+samples/       样库与生成脚本（含 2 万别名的 aliases.psf2）
+scripts/       bench_patch.py（cProfile 定位与两路计时）、demo_rollback.py（回退/在途演示）
+reports/       cProfile 报告、bench_results.json、演示转录（实测产物）
+tests/         pytest 测试（解析 / 修字 / 加速对拍 / 页面端到端 / 开关队列语义）
 Dockerfile
 docker-compose.yml
 ```
 
 ## 已知限制
 
-- 成品只保存在内存中，重启进程后“上一份成品”消失。
+- 成品与开关只保存在进程内存中，重启进程后“上一份成品”和切换状态消失
+  （开关回到默认 `fast`）。
+- 修补由单工作线程 FIFO 串行处理；一个重型别名作业运行期间，后续作业排队，
+  但开关切换与页面请求不受阻塞（修补在工作线程执行，事件循环不被占用）。
 - 锁定字位不接纳新字符（即使点阵相同也不共用锁定字位），极端情况下
   可能多占一个字位。
 - 空位的点阵保留底库原样（不影响取字）。
 - “要换的字符”输入框中，空白和逗号视为分隔符，无法指定这两种字符。
-- 单进程同步处理，未做并发限流与鉴权，仅供救援终端内网使用。
+- 单进程、未做并发限流与鉴权，仅供救援终端内网使用。
+- 本仓库交付环境中没有 Docker 守护进程，未能在此机实际 `docker compose build`；
+  已用同一依赖在本机以 uvicorn 完整自测（88 个测试 + e2e + 回退演示），
+  Compose/Dockerfile 按标准 python:3.12-slim 编写并通过 YAML 校验。

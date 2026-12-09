@@ -1,0 +1,66 @@
+{
+  "benchmark": "samples/aliases.psf2 + samples/patch.psf2; chars=['一']; locked=[]",
+  "alias_count_at_slot0": 20000,
+  "machine": {
+    "python": "3.11.2",
+    "platform": "linux",
+    "cpu_count": 8
+  },
+  "parse_seconds_once": 0.0272422325797379,
+  "cprofile_wall_seconds": {
+    "legacy": 3.7483611600473523,
+    "fast": 0.15383482305333018
+  },
+  "timed_runs_seconds": {
+    "legacy": {
+      "runs": [
+        3.6269488828256726,
+        3.576945147011429,
+        3.9580859169363976
+      ],
+      "min": 3.576945147011429,
+      "median": 3.6269488828256726,
+      "mean": 3.7206599822578332,
+      "n": 3
+    },
+    "fast": {
+      "runs": [
+        0.06438155099749565,
+        0.05931974342092872,
+        0.06506647123023868,
+        0.06992359599098563,
+        0.08334083994850516,
+        0.08489167829975486,
+        0.07957369834184647
+      ],
+      "min": 0.05931974342092872,
+      "median": 0.06992359599098563,
+      "mean": 0.07235679688996502,
+      "n": 7
+    }
+  },
+  "speedup_median": 51.8701710262906,
+  "speedup_min": 60.29940354983801,
+  "byte_identical": true,
+  "sha256_output": "d76045266ba8ca285003baadca852efd46a317b29eca6ef76114a2f3681a334b",
+  "output_size": 109244,
+  "legacy_implementation_tag": "legacy",
+  "fast_implementation_tag": "fast",
+  "legacy_stats": {
+    "replaced": 1,
+    "moved": 0,
+    "free_positions": 0,
+    "shared_positions": 1,
+    "locked": [],
+    "moves": []
+  },
+  "fast_stats": {
+    "replaced": 1,
+    "moved": 0,
+    "free_positions": 0,
+    "shared_positions": 1,
+    "locked": [],
+    "moves": []
+  },
+  "stats_equal_excluding_tag": true
+}

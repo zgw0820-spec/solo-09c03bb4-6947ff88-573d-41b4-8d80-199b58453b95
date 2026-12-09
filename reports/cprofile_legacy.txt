@@ -1,0 +1,33 @@
+cProfile: patch_font_legacy  基准=aliases.psf2 N=20000 别名  参数 chars=['一'] locked=[]
+墙钟耗时（含 cProfile 开销）：3.748s
+
+         347453 function calls in 3.748 seconds
+
+   Ordered by: internal time
+   List reduced from 43 to 22 due to restriction <22>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    20509    3.583    0.000    3.583    0.000 /workspace/app/patcher.py:154(<genexpr>)
+        1    0.078    0.078    0.099    0.099 /workspace/app/psf2.py:124(_parse_unicode_table)
+        1    0.013    0.013    3.748    3.748 /workspace/app/patcher.py:79(patch_font_legacy)
+   142308    0.012    0.000    0.012    0.000 {built-in method builtins.len}
+        1    0.012    0.012    0.116    0.116 /workspace/app/patcher.py:345(verify_patch)
+        1    0.009    0.009    0.013    0.013 /workspace/app/psf2.py:175(build)
+        2    0.007    0.003    0.007    0.003 /workspace/app/psf2.py:52(__post_init__)
+    20255    0.007    0.000    0.007    0.000 {method 'decode' of 'bytes' objects}
+      255    0.004    0.000    3.587    0.014 {built-in method builtins.all}
+    20511    0.003    0.000    0.004    0.000 /workspace/app/patcher.py:140(<genexpr>)
+    40767    0.003    0.000    0.003    0.000 {method 'append' of 'list' objects}
+      256    0.003    0.000    0.003    0.000 /workspace/app/patcher.py:142(assign)
+        1    0.003    0.003    0.003    0.003 /workspace/app/patcher.py:173(<listcomp>)
+    20255    0.002    0.000    0.002    0.000 {method 'encode' of 'str' objects}
+    20255    0.002    0.000    0.002    0.000 {method 'get' of 'dict' objects}
+      517    0.002    0.000    0.008    0.000 {built-in method builtins.sorted}
+      256    0.002    0.000    0.006    0.000 {built-in method builtins.min}
+    20255    0.001    0.000    0.001    0.000 {method 'setdefault' of 'dict' objects}
+    20255    0.001    0.000    0.001    0.000 {method 'append' of 'bytearray' objects}
+    20255    0.001    0.000    0.001    0.000 {built-in method builtins.ord}
+        1    0.000    0.000    0.102    0.102 /workspace/app/psf2.py:71(parse)
+        1    0.000    0.000    0.000    0.000 /workspace/app/psf2.py:117(<listcomp>)
+
+

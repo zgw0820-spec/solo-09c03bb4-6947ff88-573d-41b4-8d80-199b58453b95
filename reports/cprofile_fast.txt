@@ -1,0 +1,33 @@
+cProfile: patch_font_fast  基准=aliases.psf2 N=20000 别名  参数 chars=['一'] locked=[]
+墙钟耗时（含 cProfile 开销）：0.154s
+
+         326429 function calls in 0.153 seconds
+
+   Ordered by: internal time
+   List reduced from 38 to 22 due to restriction <22>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.065    0.065    0.082    0.082 /workspace/app/psf2.py:124(_parse_unicode_table)
+        1    0.022    0.022    0.153    0.153 /workspace/app/patcher.py:200(patch_font_fast)
+        1    0.014    0.014    0.101    0.101 /workspace/app/patcher.py:345(verify_patch)
+   142308    0.010    0.000    0.010    0.000 {built-in method builtins.len}
+        1    0.010    0.010    0.014    0.014 /workspace/app/psf2.py:175(build)
+    20255    0.006    0.000    0.006    0.000 {method 'decode' of 'bytes' objects}
+        2    0.006    0.003    0.006    0.003 /workspace/app/psf2.py:52(__post_init__)
+    40511    0.004    0.000    0.004    0.000 {method 'get' of 'dict' objects}
+        1    0.003    0.003    0.003    0.003 /workspace/app/patcher.py:319(<listcomp>)
+    40511    0.003    0.000    0.003    0.000 {method 'append' of 'list' objects}
+    20255    0.002    0.000    0.002    0.000 {method 'encode' of 'str' objects}
+    20509    0.002    0.000    0.002    0.000 /workspace/app/patcher.py:294(<genexpr>)
+      256    0.002    0.000    0.003    0.000 /workspace/app/patcher.py:281(assign)
+      517    0.002    0.000    0.002    0.000 {built-in method builtins.sorted}
+      255    0.001    0.000    0.004    0.000 {built-in method builtins.all}
+    20255    0.001    0.000    0.001    0.000 {method 'append' of 'bytearray' objects}
+    20255    0.001    0.000    0.001    0.000 {built-in method builtins.ord}
+        1    0.000    0.000    0.085    0.085 /workspace/app/psf2.py:71(parse)
+        1    0.000    0.000    0.000    0.000 /workspace/app/psf2.py:117(<listcomp>)
+        2    0.000    0.000    0.000    0.000 /workspace/app/patcher.py:326(<genexpr>)
+      256    0.000    0.000    0.000    0.000 /workspace/app/patcher.py:279(<lambda>)
+      256    0.000    0.000    0.000    0.000 {method 'remove' of 'list' objects}
+
+
